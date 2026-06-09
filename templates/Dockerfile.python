@@ -1,0 +1,31 @@
+# 纯 Python 应用 Dockerfile 模板
+# 适用于：Streamlit、FastAPI、Flask 等纯 Python 应用
+#
+# 使用方法：
+#   1. 把预下载的 wheels 放到 wheels/ 目录
+#   2. docker build -t my-app .
+#   3. docker run -p 8501:8501 my-app
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# 预下载的 wheels（离线安装）
+COPY wheels/ /tmp/wheels/
+
+# 安装依赖：本地 wheels 优先，阿里云镜像补充
+RUN pip install --no-cache-dir \
+    --find-links /tmp/wheels \
+    --index-url https://mirrors.aliyun.com/pypi/simple/ \
+    --trusted-host mirrors.aliyun.com \
+    -r /tmp/wheels/requirements.txt \
+    && rm -rf /tmp/wheels
+
+# 复制应用代码
+COPY . /app/
+
+# 暴露端口（根据实际应用修改）
+EXPOSE 8501
+
+# 启动命令（根据实际应用修改）
+CMD ["streamlit", "run", "app.py", "--server.port=8501", "--server.address=0.0.0.0"]

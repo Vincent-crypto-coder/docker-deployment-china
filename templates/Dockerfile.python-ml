@@ -1,0 +1,39 @@
+# ML 应用 Dockerfile 模板
+# 适用于：含 PyTorch、模型文件、向量数据库的 ML 应用
+#
+# 使用方法：
+#   1. 用 scripts/download-wheels.sh 预下载 Linux wheels
+#   2. 把模型文件放到 models/ 目录
+#   3. docker build -t my-ml-app .
+#   4. docker run -p 8501:8501 -e API_KEY=xxx my-ml-app
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# 预下载的 wheels（离线安装，含 PyTorch CPU-only）
+COPY wheels/ /tmp/wheels/
+
+RUN pip install --no-cache-dir \
+    --find-links /tmp/wheels \
+    --index-url https://mirrors.aliyun.com/pypi/simple/ \
+    --trusted-host mirrors.aliyun.com \
+    torch sentence-transformers faiss-cpu \
+    streamlit fastapi uvicorn \
+    pymupdf numpy requests \
+    && rm -rf /tmp/wheels
+
+# 模型文件（单独 COPY 利用 Docker 缓存 — 模型不变时不会重新安装依赖）
+COPY models/ /app/models/
+
+# 应用代码
+COPY app/ /app/app/
+COPY config.py main.py /app/
+
+# 数据目录（FAISS 索引等）
+COPY data/ /app/data/
+
+EXPOSE 8501
+
+# 通过环境变量注入 API Key（不要硬编码）
+CMD ["streamlit", "run", "app/main.py", "--server.port=8501", "--server.address=0.0.0.0"]

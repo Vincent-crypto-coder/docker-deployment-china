@@ -1,0 +1,68 @@
+# Docker Compose 模板（国内环境优化版）
+# 包含：国内镜像源配置、DNS 配置、资源限制
+#
+# 使用方法：
+#   1. 复制到你的项目根目录
+#   2. 根据实际需求修改 service 配置
+#   3. docker compose up -d
+
+version: "3.8"
+
+services:
+  # ==================== 应用服务 ====================
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8501:8501"    # Streamlit
+      # - "8000:8000"  # FastAPI
+    environment:
+      - API_KEY=${API_KEY}           # 通过 .env 或环境变量注入
+      - TZ=Asia/Shanghai
+    volumes:
+      - ./data:/app/data             # 持久化数据
+      - ./models:/app/models:ro      # 模型文件（只读）
+    restart: unless-stopped
+    pull_policy: never               # 国内环境：禁止自动拉取
+    # platform: linux/amd64          # Apple Silicon 上运行 amd64 镜像时取消注释
+
+    # DNS 配置（解决容器内 DNS 解析问题）
+    dns:
+      - 223.5.5.5        # 阿里 DNS
+      - 114.114.114.114   # 114 DNS
+
+    # 资源限制
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 1G
+
+  # ==================== Redis（可选）====================
+  # redis:
+  #   image: docker.m.daocloud.io/library/redis:7-alpine
+  #   ports:
+  #     - "16379:6379"
+  #   volumes:
+  #     - redis-data:/data
+  #   restart: unless-stopped
+  #   pull_policy: never
+
+  # ==================== PostgreSQL（可选）====================
+  # db:
+  #   image: docker.m.daocloud.io/library/postgres:15-alpine
+  #   ports:
+  #     - "15432:5432"
+  #   environment:
+  #     POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme}
+  #     POSTGRES_DB: app
+  #   volumes:
+  #     - pg-data:/var/lib/postgresql/data
+  #   restart: unless-stopped
+  #   pull_policy: never
+
+# volumes:
+#   redis-data:
+#   pg-data:
